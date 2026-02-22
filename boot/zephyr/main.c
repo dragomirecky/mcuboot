@@ -86,6 +86,10 @@ const struct boot_uart_funcs boot_funcs = {
 };
 #endif
 
+#ifdef CONFIG_BOOT_CYPHAL
+#include "boot_cyphal.h"
+#endif
+
 #if defined(CONFIG_BOOT_USB_DFU_WAIT) || defined(CONFIG_BOOT_USB_DFU_GPIO)
 #include <zephyr/usb/class/usb_dfu.h>
 #endif
@@ -487,9 +491,21 @@ static void boot_serial_enter()
     mcuboot_status_change(MCUBOOT_STATUS_SERIAL_DFU_ENTERED);
 
     BOOT_LOG_INF("Enter the serial recovery mode");
+#ifdef CONFIG_BOOT_CYPHAL
+    rc = boot_cyphal_init();
+    if (rc != 0) {
+        BOOT_LOG_ERR("CAN/Cyphal init failed: %d, falling back to UART", rc);
+        rc = boot_console_init();
+        __ASSERT(rc == 0, "Error initializing boot console.\n");
+        boot_serial_start(&boot_funcs);
+    } else {
+        boot_serial_start(&cyphal_boot_funcs);
+    }
+#else
     rc = boot_console_init();
     __ASSERT(rc == 0, "Error initializing boot console.\n");
     boot_serial_start(&boot_funcs);
+#endif
     __ASSERT(0, "Bootloader serial process was terminated unexpectedly.\n");
 }
 #endif
